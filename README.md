@@ -83,6 +83,7 @@ GET /agents/budget/.well-known/agent-card.json
 | Auth | Clerk (Google OAuth) |
 | Database | NeonDB (serverless Postgres) |
 | Cache / Rate limiting | Redis |
+| AI Shell | [Shelly AI](https://github.com/cherylfernandes07/shelly-ai) (guardrails · tracing · LLM abstraction) |
 | Deployment | Railway (backend) · Vercel (frontend) |
 
 ---
@@ -96,8 +97,9 @@ GET /agents/budget/.well-known/agent-card.json
 - **Per-IP rate limiting** — Redis-backed, 5 requests/day on free tier
 - **Trip persistence** — completed plans saved to NeonDB, retrievable by user
 - **Auth** — Clerk JWT verified on every request, Google OAuth supported
-- **Input validation** — XSS, SQL injection, date logic, budget bounds all validated
-- **Structured logging** — every request traced with a `trace_id` across all agents
+- **Input guardrails** — Shelly AI validates inputs before they reach the LLM (prompt injection, off-topic requests, length checks)
+- **Structured logging** — every request traced with a `trace_id` via Shelly AI shell
+- **Observability** — Langfuse tracing records every agent call, span, and error
 - **Error handling** — 10s agent timeouts, automatic retry on rate limits, graceful fallbacks
 
 ---
@@ -113,6 +115,7 @@ This project was built in 5 phases:
 | 3 | Rate limiting (Redis) · Error handling · Input validation · Clerk auth · NeonDB persistence · Structured logging |
 | 4 | Railway deployment · Vercel deployment · Redis on Railway · Production CORS · CI/CD |
 | 5 | README · Demo recording · Cost monitoring · Launch prep |
+| 6 | Shelly AI shell integration · Langfuse tracing · Input guardrails · LLM abstraction via LiteLLM |
 
 ---
 
@@ -125,11 +128,12 @@ This project was built in 5 phases:
 - Groq API key ([console.groq.com](https://console.groq.com))
 - Clerk account ([clerk.com](https://clerk.com))
 - NeonDB project ([neon.tech](https://neon.tech))
+- Langfuse account ([langfuse.com](https://langfuse.com)) — for tracing
 
 ### 1. Clone and set up environment files
 
 ```bash
-git clone https://github.com/your-username/travel-planner-a2a.git
+git clone https://github.com/cherylfernandes07/travel-planner-a2a.git
 cd travel-planner-a2a
 ```
 
@@ -138,6 +142,14 @@ Copy the example env files and fill in your values:
 ```bash
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env.local
+```
+
+Add these Langfuse keys to `backend/.env`:
+
+```
+LANGFUSE_PUBLIC_KEY=your-public-key
+LANGFUSE_SECRET_KEY=your-secret-key
+LANGFUSE_HOST=https://cloud.langfuse.com
 ```
 
 ### 2. Start Redis
@@ -152,8 +164,17 @@ brew services start redis
 cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+
+# Install Shelly AI shell
+pip install git+https://github.com/cherylfernandes07/shelly-ai.git
+
 uvicorn main:app --reload --port 8000
 ```
+
+> **Tip:** If you've made changes to shelly-ai locally and want to pick them up:
+> ```bash
+> pip install --force-reinstall git+https://github.com/cherylfernandes07/shelly-ai.git
+> ```
 
 ### 4. Start the frontend
 
@@ -182,15 +203,31 @@ and traveler count validation.
 
 ## Planned
 
+- [ ] Split into 5 separate Railway services for true A2A compliance —
+      each agent gets its own URL, POST /tasks endpoint, and real HTTP
+      task dispatch from the Planner via httpx
 - [ ] Real flight and hotel data via Amadeus API
-- [ ] Split sub-agents into separate Railway services (true A2A HTTP task dispatch)
 - [ ] Redis pub/sub for multi-instance WebSocket support
 - [ ] Per-agent auth and quota management
 - [ ] Voice input via speech-to-text
-- [ ] RAGAS evaluation for agent output quality
+- [ ] Add Langfuse tracing keys to production (Railway env vars)
+- [ ] Write golden eval dataset (20 test cases) using Promptfoo
+- [ ] Automated agent output evaluation — validate artifact schemas,
+      numerical accuracy, and response quality on a test suite
+- [ ] TruFoundry AI Gateway — model routing, automatic fallbacks
+      across providers (Groq → Gemini → Anthropic), cost tracking per agent,
+      and observability dashboard without changing agent code
+- [ ] Fix comma-separated interests input (tracked
+      in [#1](https://github.com/cherylfernandes07/travel-planner-a2a/issues/1))
+
+---
+
+## Related
+
+- [shelly-ai](https://github.com/cherylfernandes07/shelly-ai) — the AI application shell this project runs on
 
 ---
 
 ## Author
 
-Built by [Cheryl Fernandes](https://github.com/your-username) · [Nirvaan Labs](https://nirvaan.dev)
+Built by [Cheryl Fernandes](https://github.com/cherylfernandes07) · [Nirvaan Labs](https://github.com/cherylfernandes07)

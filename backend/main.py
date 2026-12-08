@@ -24,7 +24,7 @@ from agents.budget    import AGENT_CARD as budget_card
 from auth import verify_clerk_token
 
 from database import init_db, save_trip_plan, get_user_trips, get_trip_by_id, save_waitlist_email
-from logger import setup_logging, get_logger
+from shell.logging import configure_logging, get_logger, set_trace_id
 import uuid as uuid_module
 from pydantic import BaseModel, EmailStr
 
@@ -33,7 +33,7 @@ log = get_logger("main")
 # ── App setup ─────────────────────────────────────────────────
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    setup_logging()  # ← add this
+    configure_logging(app_name="travel-planner")
     await init_db()    
     yield
 
@@ -102,10 +102,20 @@ async def create_plan(
     token_payload: dict = Depends(verify_clerk_token),
 ) -> dict:
     user_id = token_payload.get("sub")
+    from shell.guardrails import validate_input
+    guard = validate_input(request.destination, app_name="travel")
+    if not guard:
+        raise HTTPException(status_code=400, detail=guard.reason)    
     ip = get_client_ip(http_request)
     usage = await check_rate_limit(ip)
+    from shell.tracing import create_trace
     session_id = str(uuid_module.uuid4())
-    trace_id = str(uuid_module.uuid4())[:8]  # short trace ID
+    trace, trace_id = create_trace(
+        name="plan-trip",
+        user_id=user_id,
+        metadata={"destination": request.destination}
+    )
+    set_trace_id(trace_id)
     sessions[session_id] = request
     session_metadata[session_id] = {"user_id": user_id, "trace_id": trace_id}
 
