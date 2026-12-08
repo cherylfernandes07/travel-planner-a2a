@@ -3,18 +3,27 @@
 import { useState } from "react";
 import { useTripPlanner, TripRequest } from "@/hooks/useTripPlanner";
 
+// Format as YYYY-MM-DD in local time (toISOString would shift to UTC).
+function addDays(base: Date, days: number): string {
+  const d = new Date(base);
+  d.setDate(d.getDate() + days);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
 export default function TestWSPage() {
   const { status, agents, eventLog, plan, error, startPlanning, reset } = useTripPlanner();
 
-  const [form, setForm] = useState<TripRequest>({
+  const [form, setForm] = useState<TripRequest>(() => ({
     destination: "Tokyo",
     origin: "SFO",
-    departureDate: "2026-10-10",
-    returnDate: "2026-10-17",
+    departureDate: addDays(new Date(), 7),
+    returnDate: addDays(new Date(), 14),
     budget: 3500,
     travelers: 2,
     interests: ["food", "culture", "sightseeing"],
-  });
+  }));
 
   const [interestInput, setInterestInput] = useState("");
 
