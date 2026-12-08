@@ -103,7 +103,8 @@ async def create_plan(
 ) -> dict:
     user_id = token_payload.get("sub")
     from shell.guardrails import validate_input
-    guard = validate_input(request.destination, app_name="travel")
+    travel_context = f"trip from {request.origin} to {request.destination}"
+    guard = validate_input(travel_context, app_name="travel")
     if not guard:
         raise HTTPException(status_code=400, detail=guard.reason)    
     ip = get_client_ip(http_request)
