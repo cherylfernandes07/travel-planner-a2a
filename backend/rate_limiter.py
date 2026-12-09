@@ -16,7 +16,7 @@ WINDOW_SECONDS = 86400  # 24 hours
 
 # ── Redis client ──────────────────────────────────────────────
 
-REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379")
+REDIS_URL = (os.environ.get("REDIS_URL") or "redis://localhost:6379").strip().strip('"').strip("'")
 
 redis_kwargs = {"decode_responses": True}
 if REDIS_URL.startswith("rediss://"):
