@@ -2,25 +2,12 @@
 # agents/itinerary.py
 # ─────────────────────────────────────────────────────────────
 
-import os
 import json
-from models import TripRequest, ItineraryArtifact, Day, Activity
-from constants import GROQ_MODEL, GEMINI_MODEL, MAX_TOKENS_ITINERARY
-# Attempt to fix common Groq JSON issues
-import re
 import logging
-
-
-# pyrefly: ignore [missing-import]
-from groq import AsyncGroq
-
-
-# from google import genai
-# from google.genai import types
-# client = genai.Client(api_key=os.environ["GOOGLE_API_KEY"])
-
-
-client = AsyncGroq(api_key=os.environ["GROQ_API_KEY"])
+from models import TripRequest, ItineraryArtifact, Day, Activity
+from constants import LLM_MODEL, MAX_TOKENS_ITINERARY
+from shell.llm import llm_call_async, build_messages
+from shell.tracing import trace_agent_call
 
 AGENT_CARD = {
     "name": "Itinerary Agent",
@@ -76,7 +63,8 @@ Rules:
 """
 
 
-async def run_itinerary_agent(request: TripRequest) -> ItineraryArtifact:
+@trace_agent_call("itinerary-agent")
+async def run_itinerary_agent(trace, request: TripRequest) -> ItineraryArtifact:
     from datetime import date
     dep = date.fromisoformat(request.departureDate)
     ret = date.fromisoformat(request.returnDate)
@@ -90,22 +78,12 @@ async def run_itinerary_agent(request: TripRequest) -> ItineraryArtifact:
         f"Travelers: {request.travelers}. Interests: {interests}."
     )
 
-    # response = await client.aio.models.generate_content(
-    #     model=GEMINI_MODEL,
-    #     config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
-    #     contents=user_message,
-    # )
-    # raw = response.text.strip()
-
-    response = await client.chat.completions.create(
-        model=GROQ_MODEL,
+    raw = await llm_call_async(
+        build_messages(SYSTEM_PROMPT, user_message),
+        model=LLM_MODEL,
         max_tokens=MAX_TOKENS_ITINERARY,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user",   "content": user_message},
-        ],
     )
-    raw = response.choices[0].message.content.strip()
+    raw = (raw or "").strip()
     raw = raw.replace("```json", "").replace("```", "").strip()
 
     # Remove any incomplete trailing objects

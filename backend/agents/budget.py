@@ -4,24 +4,14 @@
 # the full trip budget breakdown.
 # ─────────────────────────────────────────────────────────────
 
-import os
 import json
 from models import (
     TripRequest, BudgetArtifact, BudgetBreakdown,
     FlightArtifact, HotelArtifact, ItineraryArtifact,
 )
-from constants import GROQ_MODEL, GEMINI_MODEL, MAX_TOKENS_DEFAULT
-
-# pyrefly: ignore [missing-import]
-from groq import AsyncGroq
-
-
-# from google import genai
-# from google.genai import types
-# client = genai.Client(api_key=os.environ["GOOGLE_API_KEY"])
-
-
-client = AsyncGroq(api_key=os.environ["GROQ_API_KEY"])
+from constants import LLM_MODEL, MAX_TOKENS_DEFAULT
+from shell.llm import llm_call_async, build_messages
+from shell.tracing import trace_agent_call
 
 AGENT_CARD = {
     "name": "Budget Agent",
@@ -77,7 +67,9 @@ Rules:
 """
 
 
+@trace_agent_call("budget-agent")
 async def run_budget_agent(
+    trace,
     request: TripRequest,
     flight: FlightArtifact,
     hotel: HotelArtifact,
@@ -108,25 +100,15 @@ async def run_budget_agent(
         f"Calculate the full budget breakdown."
     )
 
-    # response = await client.aio.models.generate_content(
-    #     model=GEMINI_MODEL,
-    #     config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
-    #     contents=user_message,
-    # )
-    # raw = response.text.strip()
-
-    response = await client.chat.completions.create(
-        model=GROQ_MODEL,
+    raw = await llm_call_async(
+        build_messages(SYSTEM_PROMPT, user_message),
+        model=LLM_MODEL,
         max_tokens=MAX_TOKENS_DEFAULT,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user",   "content": user_message},
-        ],
     )
-    raw = response.choices[0].message.content.strip()
+    raw = (raw or "").strip()
     raw = raw.replace("```json", "").replace("```", "").strip()
 
-    # Safety net — replace any math expressions Groq snuck in
+    # Safety net — replace any math expressions the model snuck in
     import re
     def eval_math(match):
         try:

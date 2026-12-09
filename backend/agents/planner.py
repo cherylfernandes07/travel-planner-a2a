@@ -19,6 +19,7 @@ from agents.hotel     import run_hotel_agent
 from agents.itinerary import run_itinerary_agent
 from agents.budget    import run_budget_agent
 from constants import AGENT_TIMEOUT_SECONDS
+from shell.tracing import langfuse
 
 Push = Callable[[WSEvent], Awaitable[None]]
 log = get_logger("planner")
@@ -27,6 +28,10 @@ log = get_logger("planner")
 async def run_planner(request: TripRequest, push: Push, trace_id: str = "") -> None:
     tlog = TraceLogger(log, trace_id, agent="planner")
     tlog.info(f"Starting plan for {request.destination}")
+
+    # Re-attach to the trace main.py created (Langfuse upserts by id), so each
+    # agent's span nests under the same "plan-trip" trace.
+    trace = langfuse.trace(id=trace_id or None)
 
     failed_agents: list[AgentError] = []  # ← defined here, shared by run_agent
 
@@ -64,9 +69,9 @@ async def run_planner(request: TripRequest, push: Push, trace_id: str = "") -> N
 
     # Step 1: dispatch Flight, Hotel, Itinerary in parallel
     flight_result, hotel_result, itinerary_result = await asyncio.gather(
-        run_agent(AgentName.flight,    run_flight_agent(request)),
-        run_agent(AgentName.hotel,     run_hotel_agent(request)),
-        run_agent(AgentName.itinerary, run_itinerary_agent(request)),
+        run_agent(AgentName.flight,    run_flight_agent(trace, request)),
+        run_agent(AgentName.hotel,     run_hotel_agent(trace, request)),
+        run_agent(AgentName.itinerary, run_itinerary_agent(trace, request)),
     )
 
     # Step 2: Budget runs last — only if Flight + Hotel succeeded
@@ -75,6 +80,7 @@ async def run_planner(request: TripRequest, push: Push, trace_id: str = "") -> N
         budget_result = await run_agent(
             AgentName.budget,
             run_budget_agent(
+                trace,
                 request,
                 flight_result,
                 hotel_result,

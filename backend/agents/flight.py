@@ -1,24 +1,14 @@
 # ─────────────────────────────────────────────────────────────
 # agents/flight.py
-# Calls Claude API with a flight-specialist system prompt.
+# Calls the LLM (via shell.llm / LiteLLM) with a flight-specialist system prompt.
 # Returns a FlightArtifact matching the data contract.
 # ─────────────────────────────────────────────────────────────
 
-import os
 import json
 from models import TripRequest, FlightArtifact, FlightOption
-from constants import GROQ_MODEL, GEMINI_MODEL, MAX_TOKENS_DEFAULT
-
-# pyrefly: ignore [missing-import]
-from groq import AsyncGroq
-
-
-# from google import genai
-# from google.genai import types
-# client = genai.Client(api_key=os.environ["GOOGLE_API_KEY"])
-
-
-client = AsyncGroq(api_key=os.environ["GROQ_API_KEY"])
+from constants import LLM_MODEL, MAX_TOKENS_DEFAULT
+from shell.llm import llm_call_async, build_messages
+from shell.tracing import trace_agent_call
 
 AGENT_CARD = {
     "name": "Flight Agent",
@@ -69,29 +59,20 @@ Rules:
 """
 
 
-async def run_flight_agent(request: TripRequest) -> FlightArtifact:
+@trace_agent_call("flight-agent")
+async def run_flight_agent(trace, request: TripRequest) -> FlightArtifact:
     user_message = (
         f"Find flights from {request.origin} to {request.destination}. "
         f"Departure: {request.departureDate}, Return: {request.returnDate}. "
         f"Travelers: {request.travelers}. Budget: ${request.budget} total trip."
     )
 
-    # response = await client.aio.models.generate_content(
-    #     model=GEMINI_MODEL,
-    #     config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
-    #     contents=user_message,
-    # )
-    # raw = response.text.strip()
-
-    response = await client.chat.completions.create(
-        model=GROQ_MODEL,
+    raw = await llm_call_async(
+        build_messages(SYSTEM_PROMPT, user_message),
+        model=LLM_MODEL,
         max_tokens=MAX_TOKENS_DEFAULT,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user",   "content": user_message},
-        ],
     )
-    raw = response.choices[0].message.content.strip()  
+    raw = (raw or "").strip()
     raw = raw.replace("```json", "").replace("```", "").strip()
     # print(f"[flight raw response]:\n{raw}\n")
     data = json.loads(raw)

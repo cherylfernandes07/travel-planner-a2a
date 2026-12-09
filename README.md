@@ -78,7 +78,7 @@ GET /agents/budget/.well-known/agent-card.json
 |---|---|
 | Frontend | Next.js 14 · TypeScript · Tailwind CSS |
 | Backend | Python · FastAPI · WebSockets |
-| Agents | Groq (llama-3.1-8b-instant) |
+| Agents | Any LiteLLM model, set with `LLM_MODEL` (currently Claude Haiku 5.5) |
 | Protocol | Google A2A SDK v1.1.0 |
 | Auth | Clerk (Google OAuth) |
 | Database | NeonDB (serverless Postgres) |
@@ -125,7 +125,7 @@ This project was built in 5 phases:
 - Python 3.12+
 - Node.js 20+
 - Redis (`brew install redis`)
-- Groq API key ([console.groq.com](https://console.groq.com))
+- An API key for your LLM provider, e.g. Anthropic ([console.anthropic.com](https://console.anthropic.com))
 - Clerk account ([clerk.com](https://clerk.com))
 - NeonDB project ([neon.tech](https://neon.tech))
 - Langfuse account ([langfuse.com](https://langfuse.com)) — for tracing
@@ -142,6 +142,14 @@ Copy the example env files and fill in your values:
 ```bash
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env.local
+```
+
+Set the model and its API key in `backend/.env`. `LLM_MODEL` is required, and the
+backend won't start without it. Any [LiteLLM model string](https://docs.litellm.ai/docs/providers) works:
+
+```
+LLM_MODEL=anthropic/claude-haiku-5-5
+ANTHROPIC_API_KEY=your-anthropic-key
 ```
 
 Add these Langfuse keys to `backend/.env`:
