@@ -8,11 +8,22 @@ import os
 import time
 import redis.asyncio as aioredis
 from fastapi import Request, HTTPException
+import logging
+logger = logging.getLogger(__name__)
 
 # ── Config ────────────────────────────────────────────────────
 
 MAX_REQUESTS_PER_DAY = 20
 WINDOW_SECONDS = 86400  # 24 hours
+
+def _unlimited(ip: str) -> dict:
+    return {
+        "ip": ip,
+        "requests_used": 0,
+        "requests_remaining": MAX_REQUESTS_PER_DAY,
+        "limit": MAX_REQUESTS_PER_DAY,
+        "window": "24 hours",
+    }
 
 # ── Redis client ──────────────────────────────────────────────
 
@@ -23,13 +34,12 @@ if REDIS_URL.startswith("rediss://"):
     # Railway's internal cert isn't publicly signed, so skip verification
     redis_kwargs["ssl_cert_reqs"] = "none"
 
-redis_client = aioredis.from_url(REDIS_URL, **redis_kwargs)
-
-redis_client = aioredis.from_url(
-    os.environ.get("REDIS_URL", "redis://localhost:6379"),
-    decode_responses=True
-
-)
+try:
+    redis_client = aioredis.from_url(REDIS_URL, **redis_kwargs)
+except Exception as e:
+    # Bad URL etc. -- don't crash the app at import time
+    logger.error(f"Could not create Redis client, rate limiting disabled: {e}")
+    redis_client = None
 
 # ── Helpers ───────────────────────────────────────────────────
 
@@ -53,6 +63,9 @@ async def check_rate_limit(ip: str) -> dict:
     Uses a Redis sorted set — timestamps are scores,
     so expiry is a simple range delete.
     """
+    """..."""
+    if redis_client is None:
+        return _unlimited(ip)
     key = _rate_limit_key(ip)
     now = time.time()
     window_start = now - WINDOW_SECONDS
@@ -101,7 +114,8 @@ async def check_rate_limit(ip: str) -> dict:
 
 async def get_rate_limit_status(ip: str) -> dict:
     """Check current usage without consuming a request."""
-    key = _rate_limit_key(ip)
+    if redis_client is None:
+        return _unlimited(ip)
     now = time.time()
     window_start = now - WINDOW_SECONDS
 
