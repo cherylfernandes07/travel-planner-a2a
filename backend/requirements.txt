@@ -14,4 +14,4 @@ sqlalchemy[asyncio]==2.0.36
 greenlet==3.1.1
 email-validator==2.1.0
 langfuse>=2.0.0,<3.0.0
-shelly-ai @ git+https://github.com/cherylfernandes07/shelly-ai.git
+shelly-ai @ git+https://github.com/cherylfernandes07/shelly-ai.git@4b8d39585911636c4c5d20e20f8b965771959e9c
