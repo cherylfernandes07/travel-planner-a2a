@@ -16,6 +16,15 @@ WINDOW_SECONDS = 86400  # 24 hours
 
 # ── Redis client ──────────────────────────────────────────────
 
+REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379")
+
+redis_kwargs = {"decode_responses": True}
+if REDIS_URL.startswith("rediss://"):
+    # Railway's internal cert isn't publicly signed, so skip verification
+    redis_kwargs["ssl_cert_reqs"] = "none"
+
+redis_client = aioredis.from_url(REDIS_URL, **redis_kwargs)
+
 redis_client = aioredis.from_url(
     os.environ.get("REDIS_URL", "redis://localhost:6379"),
     decode_responses=True
