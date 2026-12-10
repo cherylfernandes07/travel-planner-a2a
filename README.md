@@ -157,7 +157,7 @@ Add these Langfuse keys to `backend/.env`:
 ```
 LANGFUSE_PUBLIC_KEY=your-public-key
 LANGFUSE_SECRET_KEY=your-secret-key
-LANGFUSE_HOST=https://cloud.langfuse.com
+LANGFUSE_BASE_URL=https://cloud.langfuse.com   # or https://us.cloud.langfuse.com for US projects
 ```
 
 ### 2. Start Redis
